@@ -1,141 +1,265 @@
-body {
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  background: radial-gradient(circle at center, #1b2735 0%, #090a0f 100%);
-  color: #e0f2fe;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 100vh;
-  margin: 0;
-  overflow: hidden;
-  user-select: none; /* Évite de surligner le texte en cliquant vite */
+// --- ÉTAT DU JEU ---
+let gameState = {
+    energy: 0,
+    totalEnergyEarned: 0,
+    totalClicks: 0,
+    darkMatter: 0, // Monnaie de prestige
+    soundEnabled: true,
+    upgrades: {
+        laser: 0,
+        satellite: 0,
+        station: 0,
+        dyson: 0,
+        blackhole: 0
+    },
+    unlockedAchievements: []
+};
+
+// --- CONFIGURATION DES AMÉLIORATIONS ---
+const upgradesConfig = [
+    { id: 'laser', name: '🔫 Laser Minier', desc: '+1 Énergie par clic', baseCost: 15, type: 'click', power: 1 },
+    { id: 'satellite', name: '🛰️ Satellite Solaire', desc: '+2 Énergie / sec', baseCost: 50, type: 'auto', power: 2 },
+    { id: 'station', name: '🚀 Station Orbitale', desc: '+12 Énergie / sec', baseCost: 300, type: 'auto', power: 12 },
+    { id: 'dyson', name: '☀️ Sphère de Dyson', desc: '+85 Énergie / sec', baseCost: 2000, type: 'auto', power: 85 },
+    { id: 'blackhole', name: '🌀 Extracteur Quantique', desc: '+500 Énergie / sec', baseCost: 15000, type: 'auto', power: 500 }
+];
+
+// --- CONFIGURATION DES SUCCÈS ---
+const achievementsConfig = [
+    { id: 'click1', name: 'Premier Pas', desc: 'Cliquer 1 fois sur la planète', check: (s) => s.totalClicks >= 1 },
+    { id: 'click100', name: 'Explorateur Acharné', desc: 'Cliquer 100 fois', check: (s) => s.totalClicks >= 100 },
+    { id: 'energy1k', name: 'Batterie Chargée', desc: 'Accumuler 1 000 Énergies au total', check: (s) => s.totalEnergyEarned >= 1000 },
+    { id: 'energy100k', name: 'Maître Stellaire', desc: 'Accumuler 100 000 Énergies au total', check: (s) => s.totalEnergyEarned >= 100000 },
+    { id: 'dyson1', name: 'Ingénieur Cosmique', desc: 'Construire une Sphère de Dyson', check: (s) => s.upgrades.dyson >= 1 },
+    { id: 'prestige1', name: 'Au-delà de l’Horizon', desc: 'Effectuer un Prestige (Trou Noir)', check: (s) => s.darkMatter >= 1 }
+];
+
+// --- SYNTHÉTISEUR AUDIO (SANS FICHIERS EXTERNES) ---
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playSound(freq, type = 'sine', duration = 0.08) {
+    if (!gameState.soundEnabled) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
 }
 
-.conteneur {
-  background-color: rgba(16, 24, 39, 0.9);
-  border: 2px solid #38bdf8;
-  padding: 25px;
-  border-radius: 20px;
-  text-align: center;
-  width: 400px;
-  max-height: 90vh;
-  overflow-y: auto;
-  box-shadow: 0 0 30px rgba(56, 189, 248, 0.3);
+// --- CALCULS DE PRODUCTION ---
+function getPrestigeMultiplier() {
+    return 1 + (gameState.darkMatter * 0.10); // +10% par Matière Noire
 }
 
-h1 {
-  margin: 0;
-  color: #38bdf8;
-  text-transform: uppercase;
-  letter-spacing: 2px;
-  font-size: 1.4rem;
+function getEnergyPerClick() {
+    const base = 1 + (gameState.upgrades.laser * 1);
+    return base * getPrestigeMultiplier();
 }
 
-.grade {
-  margin: 5px 0 15px 0;
-  font-size: 0.85rem;
-  color: #a855f7;
-  font-weight: bold;
+function getEnergyPerSecond() {
+    let eps = 0;
+    upgradesConfig.forEach(upg => {
+        if (upg.type === 'auto') {
+            eps += gameState.upgrades[upg.id] * upg.power;
+        }
+    });
+    return eps * getPrestigeMultiplier();
 }
 
-.score-texte {
-  font-size: 2.2rem;
-  font-weight: bold;
-  margin: 5px 0;
-  color: #fde047;
-  text-shadow: 0 0 10px rgba(253, 224, 71, 0.5);
+function getUpgradeCost(upg) {
+    const count = gameState.upgrades[upg.id];
+    return Math.floor(upg.baseCost * Math.pow(1.18, count));
 }
 
-.pps-texte {
-  color: #94a3b8;
-  font-size: 0.9rem;
-  margin-bottom: 15px;
+function formatNumber(num) {
+    if (num >= 1e9) return (num / 1e9).toFixed(2) + ' Md';
+    if (num >= 1e6) return (num / 1e6).toFixed(2) + ' M';
+    if (num >= 1e3) return (num / 1e3).toFixed(1) + ' k';
+    return Math.floor(num).toLocaleString('fr-FR');
 }
 
-#btn-clic {
-  background: radial-gradient(circle, #38bdf8 0%, #0284c7 100%);
-  border: 4px solid #7dd3fc;
-  width: 120px;
-  height: 120px;
-  font-size: 3.5rem;
-  border-radius: 50%;
-  cursor: pointer;
-  transition: transform 0.1s, box-shadow 0.2s;
-  margin-bottom: 20px;
-  box-shadow: 0 0 25px rgba(56, 189, 248, 0.6);
+// --- ACTIONS DU JOUEUR ---
+document.getElementById('planet-btn').addEventListener('click', (e) => {
+    const gain = getEnergyPerClick();
+    gameState.energy += gain;
+    gameState.totalEnergyEarned += gain;
+    gameState.totalClicks++;
+    
+    playSound(320 + Math.random() * 80, 'triangle', 0.06);
+    spawnFloatingText(e.clientX, e.clientY, `+${formatNumber(gain)}`);
+    updateUI();
+});
+
+function buyUpgrade(id) {
+    const upg = upgradesConfig.find(u => u.id === id);
+    const cost = getUpgradeCost(upg);
+    if (gameState.energy >= cost) {
+        gameState.energy -= cost;
+        gameState.upgrades[id]++;
+        playSound(520, 'sine', 0.12);
+        updateUI();
+        saveGame();
+    }
 }
 
-#btn-clic:hover {
-  box-shadow: 0 0 40px rgba(56, 189, 248, 0.9);
+// --- PRESTIGE (TROU NOIR) ---
+document.getElementById('prestige-btn').addEventListener('click', () => {
+    const potentialGain = Math.floor(gameState.energy / 100000);
+    if (potentialGain < 1) return;
+
+    if (confirm(`Voulez-vous absorber votre galaxie pour gagner ${potentialGain} Matière(s) Noire(s) ?`)) {
+        gameState.darkMatter += potentialGain;
+        gameState.energy = 0;
+        Object.keys(gameState.upgrades).forEach(k => gameState.upgrades[k] = 0);
+        playSound(150, 'sawtooth', 0.4);
+        showToast(`🌌 Prestige réussi ! +${potentialGain} Matière(s) Noire(s)`);
+        updateUI();
+        saveGame();
+    }
+});
+
+// --- EFFETS VISUELS & NOTIFICATIONS ---
+function spawnFloatingText(x, y, text) {
+    const el = document.createElement('div');
+    el.className = 'floating-text';
+    el.textContent = text;
+    el.style.left = `${x - 20}px`;
+    el.style.top = `${y - 20}px`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 900);
 }
 
-#btn-clic:active {
-  transform: scale(0.90);
+function showToast(message) {
+    const toast = document.getElementById('toast');
+    toast.textContent = message;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 3000);
 }
 
-.boutique {
-  border-top: 1px solid #1e293b;
-  padding-top: 15px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+// --- MISE À JOUR DE L'INTERFACE ---
+function renderShop() {
+    const list = document.getElementById('upgrades-list');
+    list.innerHTML = '';
+    upgradesConfig.forEach(upg => {
+        const cost = getUpgradeCost(upg);
+        const canAfford = gameState.energy >= cost;
+        const card = document.createElement('div');
+        card.className = `upgrade-card ${canAfford ? '' : 'locked'}`;
+        card.onclick = () => buyUpgrade(upg.id);
+        card.innerHTML = `
+            <div class="upgrade-info">
+                <h4>${upg.name}</h4>
+                <p>${upg.desc}</p>
+            </div>
+            <div class="upgrade-meta">
+                <span class="upgrade-count">${gameState.upgrades[upg.id]}</span>
+                <span class="upgrade-cost">⚡ ${formatNumber(cost)}</span>
+            </div>
+        `;
+        list.appendChild(card);
+    });
 }
 
-.boutique h2 {
-  font-size: 1.1rem;
-  margin: 0 0 5px 0;
-  color: #7dd3fc;
+function checkAchievements() {
+    const list = document.getElementById('achievements-list');
+    list.innerHTML = '';
+    achievementsConfig.forEach(ach => {
+        if (!gameState.unlockedAchievements.includes(ach.id) && ach.check(gameState)) {
+            gameState.unlockedAchievements.push(ach.id);
+            playSound(750, 'sine', 0.25);
+            showToast(`🏆 Succès débloqué : ${ach.name}`);
+        }
+        const unlocked = gameState.unlockedAchievements.includes(ach.id);
+        const card = document.createElement('div');
+        card.className = `ach-card ${unlocked ? 'unlocked' : ''}`;
+        card.innerHTML = `<strong>${unlocked ? '🏆' : '🔒'} ${ach.name}</strong><p>${ach.desc}</p>`;
+        list.appendChild(card);
+    });
+    document.getElementById('ach-count').textContent = gameState.unlockedAchievements.length;
 }
 
-.boutique button {
-  background-color: #0f172a;
-  color: #f8fafc;
-  border: 1px solid #38bdf8;
-  padding: 10px;
-  border-radius: 10px;
-  font-size: 0.9rem;
-  cursor: pointer;
-  transition: background-color 0.2s;
-  position: relative;
+function updateUI() {
+    document.getElementById('score').textContent = `${formatNumber(gameState.energy)} Énergie`;
+    document.getElementById('eps').textContent = `${formatNumber(getEnergyPerSecond())} Énergie / sec`;
+    document.getElementById('epc').textContent = `${formatNumber(getEnergyPerClick())} Énergie / clic`;
+
+    const prestigeEl = document.getElementById('prestige-bonus');
+    if (gameState.darkMatter > 0) {
+        prestigeEl.classList.remove('hidden');
+        prestigeEl.textContent = `Bonus Prestige : +${gameState.darkMatter * 10}% (${gameState.darkMatter} Matière Noire)`;
+    }
+
+    const prestigeGain = Math.floor(gameState.energy / 100000);
+    document.getElementById('prestige-gain').textContent = prestigeGain;
+    const prestigeBtn = document.getElementById('prestige-btn');
+    prestigeBtn.disabled = prestigeGain < 1;
+    prestigeBtn.textContent = prestigeGain >= 1 
+        ? `Activer le Trou Noir (+${prestigeGain} Matière Noire)` 
+        : `Activer le Trou Noir (Req: 100 k Énergie)`;
+
+    renderShop();
+    checkAchievements();
 }
 
-.boutique button:hover:not(:disabled) {
-  background-color: #1e293b;
+// --- GESTION DES ONGLETS & CONTRÔLES ---
+document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn, .tab-content').forEach(el => el.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.tab).classList.add('active');
+    });
+});
+
+document.getElementById('sound-toggle').addEventListener('click', (e) => {
+    gameState.soundEnabled = !gameState.soundEnabled;
+    e.target.textContent = gameState.soundEnabled ? '🔊' : '🔇';
+    saveGame();
+});
+
+document.getElementById('reset-btn').addEventListener('click', () => {
+    if (confirm('Attention : cela effacera toute votre sauvegarde définitivement. Continuer ?')) {
+        localStorage.removeItem('galaxieClickerSave');
+        location.reload();
+    }
+});
+
+// --- SAUVEGARDE & BOUCLE DE JEU ---
+function saveGame() {
+    localStorage.setItem('galaxieClickerSave', JSON.stringify(gameState));
 }
 
-.boutique button:disabled {
-  border-color: #334155;
-  background-color: #090d16;
-  color: #475569;
-  cursor: not-allowed;
+function loadGame() {
+    const saved = localStorage.getItem('galaxieClickerSave');
+    if (saved) {
+        gameState = { ...gameState, ...JSON.parse(saved) };
+        document.getElementById('sound-toggle').textContent = gameState.soundEnabled ? '🔊' : '🔇';
+    }
 }
 
-.badge {
-  background-color: #38bdf8;
-  color: #090a0f;
-  padding: 2px 6px;
-  border-radius: 12px;
-  font-size: 0.75rem;
-  font-weight: bold;
-  margin-left: 5px;
-}
+// Boucle de production passive (10 fois par seconde pour une fluidité maximale)
+setInterval(() => {
+    const eps = getEnergyPerSecond();
+    if (eps > 0) {
+        const tickGain = eps / 10;
+        gameState.energy += tickGain;
+        gameState.totalEnergyEarned += tickGain;
+        updateUI();
+    }
+}, 100);
 
-.boutique button:disabled .badge {
-  background-color: #334155;
-  color: #94a3b8;
-}
+// Sauvegarde automatique toutes les 10 secondes
+setInterval(saveGame, 10000);
 
-/* Pied de page sauvegarde */
-.footer-options {
-  margin-top: 15px;
-  padding-top: 10px;
-  border-top: 1px solid #1e293b;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.8rem;
-  color: #64748b;
-}
+// Initialisation
+loadGame();
+updateUI();
 
 #btn-reset {
   background: none;
