@@ -1,62 +1,65 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <title>Galaxie Clicker 🚀 - Édition Complète</title>
-  <link rel="stylesheet" href="style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Galaxie Clicker</title>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <div class="stars"></div>
 
-  <div class="conteneur">
-    <h1>🚀 Galaxie Clicker</h1>
-    <p class="grade">Grade : <span id="grade">Explorateur débutant</span></p>
-    
-    <!-- Affichage des ressources -->
-    <div class="stats">
-      <p class="score-texte"><span id="score">0</span> ✨</p>
-      <p class="pps-texte">Production : <span id="pps">0</span> /sec | Minage : +<span id="puissance-clic">1</span></p>
-    </div>
+    <header>
+        <h1>🌌 Galaxie Clicker</h1>
+        <div class="controls">
+            <button id="sound-toggle" title="Activer/Désactiver le son">🔊</button>
+            <button id="reset-btn" title="Réinitialiser la partie">🗑️</button>
+        </div>
+    </header>
 
-    <!-- La planète cliquable -->
-    <button id="btn-clic" onclick="cliquer(event)" title="Miner la planète">🪐</button>
+    <main class="game-container">
+        <!-- Zone de clic principale -->
+        <section class="click-zone">
+            <div class="stats">
+                <h2 id="score">0 Énergie</h2>
+                <p id="eps">0 Énergie / sec</p>
+                <p id="epc">1 Énergie / clic</p>
+                <p id="prestige-bonus" class="hidden">Bonus Prestige : +0%</p>
+            </div>
 
-    <!-- La boutique spatiale -->
-    <div class="boutique">
-      <h2>🛸 Station Spatiale</h2>
-      
-      <button id="btn-clic-plus" onclick="acheter('clic')">
-        🔫 Laser de minage (+1/clic) <span class="badge" id="qte-clic">0</span><br>
-        <strong>Coût : <span id="prix-clic">15</span> ✨</strong>
-      </button>
+            <div class="planet-wrapper">
+                <button id="planet-btn" aria-label="Cliquer sur la planète">🪐</button>
+            </div>
 
-      <button id="btn-auto" onclick="acheter('auto')">
-        🛰️ Rover lunaire (+1/sec) <span class="badge" id="qte-auto">0</span><br>
-        <strong>Coût : <span id="prix-auto">50</span> ✨</strong>
-      </button>
+            <!-- Section Prestige -->
+            <div class="prestige-box">
+                <h3>🕳️ Trou Noir (Prestige)</h3>
+                <p>Réinitialise votre progression contre des <strong>Matières Noires</strong> (+10% de production permanente chacune).</p>
+                <p>Gain actuel : <span id="prestige-gain">0</span> Matière(s) Noire(s)</p>
+                <button id="prestige-btn" disabled>Activer le Trou Noir (Req: 100 000 Énergie)</button>
+            </div>
+        </section>
 
-      <button id="btn-station" onclick="acheter('station')">
-        🛸 Vaisseau mère (+10/sec) <span class="badge" id="qte-station">0</span><br>
-        <strong>Coût : <span id="prix-station">300</span> ✨</strong>
-      </button>
+        <!-- Boutique et Succès -->
+        <section class="side-panel">
+            <div class="tabs">
+                <button class="tab-btn active" data-tab="shop">🛒 Boutique</button>
+                <button class="tab-btn" data-tab="achievements">🏆 Succès (<span id="ach-count">0</span>/6)</button>
+            </div>
 
-      <button id="btn-trou-noir" onclick="acheter('trouNoir')">
-        🌀 Extracteur de Trou Noir (+50/sec) <span class="badge" id="qte-trouNoir">0</span><br>
-        <strong>Coût : <span id="prix-trouNoir">1500</span> ✨</strong>
-      </button>
+            <div id="shop" class="tab-content active">
+                <div id="upgrades-list"></div>
+            </div>
 
-      <button id="btn-etoile" onclick="acheter('etoile')">
-        ☀️ Étoile de la Mort (+250/sec) <span class="badge" id="qte-etoile">0</span><br>
-        <strong>Coût : <span id="prix-etoile">8000</span> ✨</strong>
-      </button>
-    </div>
+            <div id="achievements" class="tab-content">
+                <div id="achievements-list"></div>
+            </div>
+        </section>
+    </main>
 
-    <!-- Options de sauvegarde -->
-    <div class="footer-options">
-      <span id="msg-sauvegarde">💾 Sauvegarde auto active</span>
-      <button id="btn-reset" onclick="reinitialiser()">🗑️ Recommencer</button>
-    </div>
-  </div>
+    <!-- Notification de succès -->
+    <div id="toast" class="toast"></div>
 
-  <script src="script.js"></script>
+    <script src="script.js"></script>
 </body>
 </html>
