@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Galaxie Clicker 🚀 - Édition Complète</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="conteneur">
+    <h1>🚀 Galaxie Clicker</h1>
+    <p class="grade">Grade : <span id="grade">Explorateur débutant</span></p>
+    
+    <!-- Affichage des ressources -->
+    <div class="stats">
+      <p class="score-texte"><span id="score">0</span> ✨</p>
+      <p class="pps-texte">Production : <span id="pps">0</span> /sec | Minage : +<span id="puissance-clic">1</span></p>
+    </div>
+
+    <!-- La planète cliquable -->
+    <button id="btn-clic" onclick="cliquer(event)" title="Miner la planète">🪐</button>
+
+    <!-- La boutique spatiale -->
+    <div class="boutique">
+      <h2>🛸 Station Spatiale</h2>
+      
+      <button id="btn-clic-plus" onclick="acheter('clic')">
+        🔫 Laser de minage (+1/clic) <span class="badge" id="qte-clic">0</span><br>
+        <strong>Coût : <span id="prix-clic">15</span> ✨</strong>
+      </button>
+
+      <button id="btn-auto" onclick="acheter('auto')">
+        🛰️ Rover lunaire (+1/sec) <span class="badge" id="qte-auto">0</span><br>
+        <strong>Coût : <span id="prix-auto">50</span> ✨</strong>
+      </button>
+
+      <button id="btn-station" onclick="acheter('station')">
+        🛸 Vaisseau mère (+10/sec) <span class="badge" id="qte-station">0</span><br>
+        <strong>Coût : <span id="prix-station">300</span> ✨</strong>
+      </button>
+
+      <button id="btn-trou-noir" onclick="acheter('trouNoir')">
+        🌀 Extracteur de Trou Noir (+50/sec) <span class="badge" id="qte-trouNoir">0</span><br>
+        <strong>Coût : <span id="prix-trouNoir">1500</span> ✨</strong>
+      </button>
+
+      <button id="btn-etoile" onclick="acheter('etoile')">
+        ☀️ Étoile de la Mort (+250/sec) <span class="badge" id="qte-etoile">0</span><br>
+        <strong>Coût : <span id="prix-etoile">8000</span> ✨</strong>
+      </button>
+    </div>
+
+    <!-- Options de sauvegarde -->
+    <div class="footer-options">
+      <span id="msg-sauvegarde">💾 Sauvegarde auto active</span>
+      <button id="btn-reset" onclick="reinitialiser()">🗑️ Recommencer</button>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

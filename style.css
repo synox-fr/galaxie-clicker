@@ -1,0 +1,185 @@
+body {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background: radial-gradient(circle at center, #1b2735 0%, #090a0f 100%);
+  color: #e0f2fe;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  margin: 0;
+  overflow: hidden;
+  user-select: none; /* Évite de surligner le texte en cliquant vite */
+}
+
+.conteneur {
+  background-color: rgba(16, 24, 39, 0.9);
+  border: 2px solid #38bdf8;
+  padding: 25px;
+  border-radius: 20px;
+  text-align: center;
+  width: 400px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 0 30px rgba(56, 189, 248, 0.3);
+}
+
+h1 {
+  margin: 0;
+  color: #38bdf8;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-size: 1.4rem;
+}
+
+.grade {
+  margin: 5px 0 15px 0;
+  font-size: 0.85rem;
+  color: #a855f7;
+  font-weight: bold;
+}
+
+.score-texte {
+  font-size: 2.2rem;
+  font-weight: bold;
+  margin: 5px 0;
+  color: #fde047;
+  text-shadow: 0 0 10px rgba(253, 224, 71, 0.5);
+}
+
+.pps-texte {
+  color: #94a3b8;
+  font-size: 0.9rem;
+  margin-bottom: 15px;
+}
+
+#btn-clic {
+  background: radial-gradient(circle, #38bdf8 0%, #0284c7 100%);
+  border: 4px solid #7dd3fc;
+  width: 120px;
+  height: 120px;
+  font-size: 3.5rem;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.1s, box-shadow 0.2s;
+  margin-bottom: 20px;
+  box-shadow: 0 0 25px rgba(56, 189, 248, 0.6);
+}
+
+#btn-clic:hover {
+  box-shadow: 0 0 40px rgba(56, 189, 248, 0.9);
+}
+
+#btn-clic:active {
+  transform: scale(0.90);
+}
+
+.boutique {
+  border-top: 1px solid #1e293b;
+  padding-top: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.boutique h2 {
+  font-size: 1.1rem;
+  margin: 0 0 5px 0;
+  color: #7dd3fc;
+}
+
+.boutique button {
+  background-color: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #38bdf8;
+  padding: 10px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background-color 0.2s;
+  position: relative;
+}
+
+.boutique button:hover:not(:disabled) {
+  background-color: #1e293b;
+}
+
+.boutique button:disabled {
+  border-color: #334155;
+  background-color: #090d16;
+  color: #475569;
+  cursor: not-allowed;
+}
+
+.badge {
+  background-color: #38bdf8;
+  color: #090a0f;
+  padding: 2px 6px;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: bold;
+  margin-left: 5px;
+}
+
+.boutique button:disabled .badge {
+  background-color: #334155;
+  color: #94a3b8;
+}
+
+/* Pied de page sauvegarde */
+.footer-options {
+  margin-top: 15px;
+  padding-top: 10px;
+  border-top: 1px solid #1e293b;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+#btn-reset {
+  background: none;
+  border: 1px solid #ef4444;
+  color: #ef4444;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.75rem;
+}
+
+#btn-reset:hover {
+  background-color: #ef4444;
+  color: white;
+}
+
+/* Effet visuel "+1" qui s'envole */
+.texte-flottant {
+  position: fixed;
+  color: #fde047;
+  font-weight: bold;
+  font-size: 1.4rem;
+  pointer-events: none;
+  text-shadow: 0 0 8px rgba(253, 224, 71, 0.8);
+  animation: envoler 0.8s ease-out forwards;
+  z-index: 1000;
+}
+
+@keyframes envoler {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -150%) scale(1.4); }
+}
+
+/* Météorite bonus aléatoire */
+.meteorite {
+  position: fixed;
+  font-size: 3rem;
+  cursor: pointer;
+  z-index: 999;
+  filter: drop-shadow(0 0 15px #f59e0b);
+  animation: flotter 2s infinite alternate ease-in-out;
+}
+
+@keyframes flotter {
+  from { transform: translateY(0px) rotate(0deg); }
+  to { transform: translateY(-15px) rotate(15deg); }
+}
