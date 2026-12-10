@@ -1,150 +1,304 @@
-// État complet du jeu regroupé dans un seul objet (pratique pour la sauvegarde !)
-let jeu = {
-  score: 0,
-  pointsParClic: 1,
-  pointsParSeconde: 0,
-  ameliorations: {
-    clic:     { prix: 15,   gain: 1,   quantite: 0, multiplicateur: 1.3  },
-    auto:     { prix: 50,   gain: 1,   quantite: 0, multiplicateur: 1.2  },
-    station:  { prix: 300,  gain: 10,  quantite: 0, multiplicateur: 1.25 },
-    trouNoir: { prix: 1500, gain: 50,  quantite: 0, multiplicateur: 1.3  },
-    etoile:   { prix: 8000, gain: 250, quantite: 0, multiplicateur: 1.35 }
-  }
-};
-
-// 1. Charger la sauvegarde au démarrage si elle existe
-function chargerPartie() {
-  const sauvegarde = localStorage.getItem("galaxieClickerSave");
-  if (sauvegarde) {
-    jeu = JSON.parse(sauvegarde);
-  }
+:root {
+    --bg-color: #090a0f;
+    --panel-bg: rgba(20, 24, 40, 0.85);
+    --accent: #6c5ce7;
+    --accent-hover: #a29bfe;
+    --gold: #fdcb6e;
+    --text: #dfe6e9;
+    --border: rgba(255, 255, 255, 0.1);
 }
 
-// 2. Sauvegarder la partie dans le navigateur
-function sauvegarderPartie() {
-  localStorage.setItem("galaxieClickerSave", JSON.stringify(jeu));
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
 }
 
-// 3. Clic sur la planète
-function cliquer(event) {
-  jeu.score += jeu.pointsParClic;
-  creerTexteFlottant(event.clientX, event.clientY, "+" + jeu.pointsParClic + " ✨");
-  mettreAJour();
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: radial-gradient(ellipse at bottom, #1b2735 0%, #090a0f 100%);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
 }
 
-// 4. Fonction unique pour acheter n'importe quelle amélioration
-function acheter(type) {
-  const item = jeu.ameliorations[type];
-  
-  if (jeu.score >= item.prix) {
-    jeu.score -= item.prix;
-    item.quantite += 1;
-    item.prix = Math.round(item.prix * item.multiplicateur);
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 15px 30px;
+    background: rgba(0, 0, 0, 0.4);
+    border-bottom: 1px solid var(--border);
+}
 
-    if (type === "clic") {
-      jeu.pointsParClic += item.gain;
-    } else {
-      jeu.pointsParSeconde += item.gain;
+.controls button {
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    color: white;
+    font-size: 1.2rem;
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    margin-left: 8px;
+    transition: 0.2s;
+}
+
+.controls button:hover {
+    background: var(--accent);
+}
+
+.game-container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 25px;
+    max-width: 1100px;
+    margin: 30px auto;
+    padding: 0 20px;
+}
+
+@media (max-width: 768px) {
+    .game-container {
+        grid-template-columns: 1fr;
     }
-
-    mettreAJour();
-    sauvegarderPartie();
-  }
 }
 
-// 5. Effet visuel du texte qui s'envole
-function creerTexteFlottant(x, y, message, couleur = "#fde047") {
-  const texte = document.createElement("span");
-  texte.innerText = message;
-  texte.classList.add("texte-flottant");
-  texte.style.color = couleur;
-  texte.style.left = x + "px";
-  texte.style.top = y + "px";
-  document.body.appendChild(texte);
-
-  setTimeout(() => texte.remove(), 800);
+.click-zone, .side-panel {
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 25px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
 }
 
-// 6. Événement aléatoire : Météorite dorée bonus
-function faireApparaitreMeteorite() {
-  const meteo = document.createElement("div");
-  meteo.innerText = "☄️";
-  meteo.classList.add("meteorite");
-  
-  // Position aléatoire sur l'écran
-  meteo.style.left = Math.random() * (window.innerWidth - 80) + "px";
-  meteo.style.top = Math.random() * (window.innerHeight - 80) + "px";
-
-  meteo.onclick = function(event) {
-    // Le bonus rapporte 15 secondes de production (ou minimum 50 points)
-    const bonus = Math.max(50, jeu.pointsParSeconde * 15);
-    jeu.score += bonus;
-    creerTexteFlottant(event.clientX, event.clientY, "BONUS +" + bonus + " ✨!", "#38bdf8");
-    meteo.remove();
-    mettreAJour();
-  };
-
-  document.body.appendChild(meteo);
-
-  // Disparaît après 6 secondes si on ne clique pas dessus
-  setTimeout(() => {
-    if (meteo.parentNode) meteo.remove();
-  }, 6000);
+.stats {
+    text-align: center;
+    margin-bottom: 20px;
 }
 
-// Lancer une météorite toutes les 25 secondes
-setInterval(faireApparaitreMeteorite, 25000);
-
-// 7. Calcul du grade spatial selon le score
-function obtenirGrade(score) {
-  if (score >= 100000) return "👑 Empereur Galactique";
-  if (score >= 20000)  return "🌌 Maître des Constellations";
-  if (score >= 5000)   return "🚀 Commandant Stellaire";
-  if (score >= 500)    return "👨‍🚀 Pilote Confirmé";
-  return "🔭 Explorateur Débutant";
+#score {
+    font-size: 2.5rem;
+    color: var(--gold);
+    text-shadow: 0 0 15px rgba(253, 203, 110, 0.4);
 }
 
-// 8. Boucle automatique (chaque seconde) + Sauvegarde
-setInterval(function() {
-  if (jeu.pointsParSeconde > 0) {
-    jeu.score += jeu.pointsParSeconde;
-    mettreAJour();
-  }
-  sauvegarderPartie();
-}, 1000);
-
-// 9. Mise à jour complète de l'interface
-function mettreAJour() {
-  document.getElementById("score").innerText = Math.floor(jeu.score).toLocaleString("fr-FR");
-  document.getElementById("pps").innerText = jeu.pointsParSeconde.toLocaleString("fr-FR");
-  document.getElementById("puissance-clic").innerText = jeu.pointsParClic.toLocaleString("fr-FR");
-  document.getElementById("grade").innerText = obtenirGrade(jeu.score);
-
-  // Mise à jour des 5 boutons de la boutique
-  const listeBoutons = {
-    clic: "btn-clic-plus",
-    auto: "btn-auto",
-    station: "btn-station",
-    trouNoir: "btn-trou-noir",
-    etoile: "btn-etoile"
-  };
-
-  for (let cle in jeu.ameliorations) {
-    const item = jeu.ameliorations[cle];
-    document.getElementById("prix-" + cle).innerText = item.prix.toLocaleString("fr-FR");
-    document.getElementById("qte-" + cle).innerText = item.quantite;
-    document.getElementById(listeBoutons[cle]).disabled = (jeu.score < item.prix);
-  }
+#eps, #epc {
+    color: #b2bec3;
+    margin-top: 5px;
 }
 
-// 10. Bouton pour remettre le jeu à zéro
-function reinitialiser() {
-  if (confirm("Veux-tu vraiment effacer ta sauvegarde et recommencer à zéro ?")) {
-    localStorage.removeItem("galaxieClickerSave");
-    location.reload();
-  }
+#prestige-bonus {
+    color: #a29bfe;
+    font-weight: bold;
+    margin-top: 5px;
 }
 
-// Lancement du jeu
-chargerPartie();
-mettreAJour();
+.hidden {
+    display: none;
+}
+
+.planet-wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 240px;
+    position: relative;
+}
+
+#planet-btn {
+    font-size: 110px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    transition: transform 0.08s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    filter: drop-shadow(0 0 25px rgba(108, 92, 231, 0.6));
+}
+
+#planet-btn:hover {
+    transform: scale(1.06);
+}
+
+#planet-btn:active {
+    transform: scale(0.92);
+}
+
+/* Chiffres flottants au clic */
+.floating-text {
+    position: fixed;
+    pointer-events: none;
+    font-weight: bold;
+    font-size: 1.3rem;
+    color: var(--gold);
+    text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+    animation: floatUp 0.9s ease-out forwards;
+    z-index: 100;
+}
+
+@keyframes floatUp {
+    0% { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-70px) scale(1.2); }
+}
+
+/* Prestige */
+.prestige-box {
+    margin-top: 20px;
+    padding: 15px;
+    background: rgba(108, 92, 231, 0.15);
+    border: 1px solid var(--accent);
+    border-radius: 12px;
+    text-align: center;
+}
+
+.prestige-box h3 {
+    margin-bottom: 8px;
+    color: var(--accent-hover);
+}
+
+.prestige-box p {
+    font-size: 0.9rem;
+    margin-bottom: 8px;
+}
+
+#prestige-btn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+#prestige-btn:disabled {
+    background: #2d3436;
+    color: #636e72;
+    cursor: not-allowed;
+}
+
+#prestige-btn:not(:disabled):hover {
+    background: var(--accent-hover);
+    color: #090a0f;
+}
+
+/* Onglets Boutique & Succès */
+.tabs {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+.tab-btn {
+    flex: 1;
+    padding: 10px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.tab-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
+.tab-content {
+    display: none;
+    max-height: 450px;
+    overflow-y: auto;
+    padding-right: 5px;
+}
+
+.tab-content.active {
+    display: block;
+}
+
+/* Cartes d'amélioration */
+.upgrade-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border);
+    padding: 12px 15px;
+    border-radius: 10px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.upgrade-card:hover:not(.locked) {
+    background: rgba(108, 92, 231, 0.2);
+    border-color: var(--accent);
+}
+
+.upgrade-card.locked {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.upgrade-info h4 {
+    font-size: 1.05rem;
+    margin-bottom: 4px;
+}
+
+.upgrade-info p {
+    font-size: 0.85rem;
+    color: #b2bec3;
+}
+
+.upgrade-meta {
+    text-align: right;
+}
+
+.upgrade-cost {
+    display: block;
+    color: var(--gold);
+    font-weight: bold;
+}
+
+.upgrade-count {
+    font-size: 1.3rem;
+    font-weight: bold;
+    color: var(--accent-hover);
+}
+
+/* Succès */
+.ach-card {
+    padding: 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border);
+    margin-bottom: 8px;
+    opacity: 0.4;
+}
+
+.ach-card.unlocked {
+    opacity: 1;
+    border-color: var(--gold);
+    background: rgba(253, 203, 110, 0.1);
+}
+
+/* Notification Toast */
+.toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: var(--gold);
+    color: #090a0f;
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-weight: bold;
+    transform: translateY(100px);
+    opacity: 0;
+    transition: 0.3s ease;
+    z-index: 200;
+}
+
+.toast.show {
+    transform: translateY(0);
+    opacity: 1;
+}
