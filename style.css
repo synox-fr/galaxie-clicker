@@ -1,309 +1,384 @@
-// --- ÉTAT DU JEU ---
-let gameState = {
-    energy: 0,
-    totalEnergyEarned: 0,
-    totalClicks: 0,
-    darkMatter: 0, // Monnaie de prestige
-    soundEnabled: true,
-    upgrades: {
-        laser: 0,
-        satellite: 0,
-        station: 0,
-        dyson: 0,
-        blackhole: 0
-    },
-    unlockedAchievements: []
-};
-
-// --- CONFIGURATION DES AMÉLIORATIONS ---
-const upgradesConfig = [
-    { id: 'laser', name: '🔫 Laser Minier', desc: '+1 Énergie par clic', baseCost: 15, type: 'click', power: 1 },
-    { id: 'satellite', name: '🛰️ Satellite Solaire', desc: '+2 Énergie / sec', baseCost: 50, type: 'auto', power: 2 },
-    { id: 'station', name: '🚀 Station Orbitale', desc: '+12 Énergie / sec', baseCost: 300, type: 'auto', power: 12 },
-    { id: 'dyson', name: '☀️ Sphère de Dyson', desc: '+85 Énergie / sec', baseCost: 2000, type: 'auto', power: 85 },
-    { id: 'blackhole', name: '🌀 Extracteur Quantique', desc: '+500 Énergie / sec', baseCost: 15000, type: 'auto', power: 500 }
-];
-
-// --- CONFIGURATION DES SUCCÈS ---
-const achievementsConfig = [
-    { id: 'click1', name: 'Premier Pas', desc: 'Cliquer 1 fois sur la planète', check: (s) => s.totalClicks >= 1 },
-    { id: 'click100', name: 'Explorateur Acharné', desc: 'Cliquer 100 fois', check: (s) => s.totalClicks >= 100 },
-    { id: 'energy1k', name: 'Batterie Chargée', desc: 'Accumuler 1 000 Énergies au total', check: (s) => s.totalEnergyEarned >= 1000 },
-    { id: 'energy100k', name: 'Maître Stellaire', desc: 'Accumuler 100 000 Énergies au total', check: (s) => s.totalEnergyEarned >= 100000 },
-    { id: 'dyson1', name: 'Ingénieur Cosmique', desc: 'Construire une Sphère de Dyson', check: (s) => s.upgrades.dyson >= 1 },
-    { id: 'prestige1', name: 'Au-delà de l’Horizon', desc: 'Effectuer un Prestige (Trou Noir)', check: (s) => s.darkMatter >= 1 }
-];
-
-// --- SYNTHÉTISEUR AUDIO (SANS FICHIERS EXTERNES) ---
-const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-function playSound(freq, type = 'sine', duration = 0.08) {
-    if (!gameState.soundEnabled) return;
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-    gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-    
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + duration);
+:root {
+    --bg-gradient: radial-gradient(ellipse at bottom, #1b2735 0%, #07080d 100%);
+    --panel-bg: rgba(18, 22, 38, 0.86);
+    --accent: #6c5ce7;
+    --accent-hover: #a29bfe;
+    --gold: #fdcb6e;
+    --crit: #ff7675;
+    --text: #dfe6e9;
+    --border: rgba(255, 255, 255, 0.12);
 }
 
-// --- CALCULS DE PRODUCTION ---
-function getPrestigeMultiplier() {
-    return 1 + (gameState.darkMatter * 0.10); // +10% par Matière Noire
+body.theme-nebula {
+    --bg-gradient: radial-gradient(ellipse at bottom, #3b185f 0%, #10051d 100%);
+    --accent: #e056fd;
+    --accent-hover: #f368e0;
 }
 
-function getEnergyPerClick() {
-    const base = 1 + (gameState.upgrades.laser * 1);
-    return base * getPrestigeMultiplier();
+body.theme-supernova {
+    --bg-gradient: radial-gradient(ellipse at bottom, #591616 0%, #120404 100%);
+    --accent: #ff4757;
+    --accent-hover: #ff6b81;
 }
 
-function getEnergyPerSecond() {
-    let eps = 0;
-    upgradesConfig.forEach(upg => {
-        if (upg.type === 'auto') {
-            eps += gameState.upgrades[upg.id] * upg.power;
-        }
-    });
-    return eps * getPrestigeMultiplier();
+body.theme-matrix {
+    --bg-gradient: radial-gradient(ellipse at bottom, #0b3d24 0%, #03120a 100%);
+    --accent: #00b894;
+    --accent-hover: #55efc4;
 }
 
-function getUpgradeCost(upg) {
-    const count = gameState.upgrades[upg.id];
-    return Math.floor(upg.baseCost * Math.pow(1.18, count));
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: var(--bg-gradient);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
 }
 
-function formatNumber(num) {
-    if (num >= 1e9) return (num / 1e9).toFixed(2) + ' Md';
-    if (num >= 1e6) return (num / 1e6).toFixed(2) + ' M';
-    if (num >= 1e3) return (num / 1e3).toFixed(1) + ' k';
-    return Math.floor(num).toLocaleString('fr-FR');
+#starfield {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: -1;
+    pointer-events: none;
 }
 
-// --- ACTIONS DU JOUEUR ---
-document.getElementById('planet-btn').addEventListener('click', (e) => {
-    const gain = getEnergyPerClick();
-    gameState.energy += gain;
-    gameState.totalEnergyEarned += gain;
-    gameState.totalClicks++;
-    
-    playSound(320 + Math.random() * 80, 'triangle', 0.06);
-    spawnFloatingText(e.clientX, e.clientY, `+${formatNumber(gain)}`);
-    updateUI();
-});
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 25px;
+    background: rgba(0, 0, 0, 0.55);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    gap: 10px;
+}
 
-function buyUpgrade(id) {
-    const upg = upgradesConfig.find(u => u.id === id);
-    const cost = getUpgradeCost(upg);
-    if (gameState.energy >= cost) {
-        gameState.energy -= cost;
-        gameState.upgrades[id]++;
-        playSound(520, 'sine', 0.12);
-        updateUI();
-        saveGame();
+.badge { font-size: 0.78rem; background: var(--accent); padding: 3px 8px; border-radius: 12px; }
+
+.header-currencies { display: flex; gap: 10px; }
+.currency-pill {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 0.95rem;
+}
+
+.controls button {
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    color: white;
+    font-size: 1.05rem;
+    padding: 7px 11px;
+    border-radius: 8px;
+    cursor: pointer;
+    margin-left: 5px;
+    transition: 0.2s;
+}
+.controls button:hover { background: var(--accent); }
+
+.frenzy-banner {
+    background: linear-gradient(90deg, #e17055, #fdcb6e, #e17055);
+    color: #090a0f;
+    text-align: center;
+    font-weight: bold;
+    padding: 7px;
+    animation: pulseBanner 1s infinite alternate;
+}
+@keyframes pulseBanner { from { opacity: 0.85; } to { opacity: 1; } }
+
+.game-container {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    gap: 22px;
+    max-width: 1200px;
+    margin: 20px auto;
+    padding: 0 20px;
+}
+@media (max-width: 860px) { .game-container { grid-template-columns: 1fr; } }
+
+.click-zone, .side-panel {
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 22px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.planet-rank {
+    text-align: center;
+    background: rgba(255, 255, 255, 0.06);
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 0.88rem;
+    color: var(--accent-hover);
+    margin-bottom: 12px;
+    font-weight: bold;
+}
+
+.stats { text-align: center; margin-bottom: 10px; }
+#score { font-size: 2.3rem; color: var(--gold); text-shadow: 0 0 15px rgba(253, 203, 110, 0.4); }
+#eps, #epc { color: #b2bec3; margin-top: 3px; font-size: 0.95rem; }
+#prestige-bonus { color: var(--accent-hover); font-weight: bold; margin-top: 4px; font-size: 0.9rem; }
+.hidden { display: none !important; }
+
+.planet-wrapper {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    height: 225px;
+    position: relative;
+}
+
+#planet-btn {
+    font-size: 110px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    transition: transform 0.08s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    filter: drop-shadow(0 0 25px rgba(108, 92, 231, 0.6));
+}
+#planet-btn:hover { transform: scale(1.06); }
+#planet-btn:active { transform: scale(0.91); }
+
+/* Interface de Boss */
+.boss-ui {
+    width: 100%;
+    max-width: 300px;
+    background: rgba(255, 71, 87, 0.15);
+    border: 1px solid #ff4757;
+    padding: 8px 12px;
+    border-radius: 10px;
+    margin-bottom: 10px;
+    text-align: center;
+}
+.boss-header { display: flex; justify-content: space-between; font-weight: bold; font-size: 0.9rem; margin-bottom: 5px; color: #ff6b81; }
+.hp-bar-bg { width: 100%; height: 12px; background: rgba(0, 0, 0, 0.5); border-radius: 6px; overflow: hidden; }
+.hp-bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #ff4757, #ff6b81); transition: width 0.1s; }
+#boss-hp-text { font-size: 0.8rem; margin-top: 4px; color: #dfe6e9; }
+
+.action-bar { text-align: center; margin-bottom: 12px; }
+.boss-btn {
+    background: linear-gradient(135deg, #ff4757, #d63031);
+    color: white;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+    box-shadow: 0 4px 15px rgba(255, 71, 87, 0.3);
+}
+.boss-btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.1); }
+.boss-btn:disabled { background: #2d3436; color: #636e72; box-shadow: none; cursor: not-allowed; }
+
+.floating-text {
+    position: fixed;
+    pointer-events: none;
+    user-select: none;
+    font-weight: 800;
+    font-size: 1.2rem;
+    color: #fbbf24; /* Jaune énergie */
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+    z-index: 9999;
+    animation: floatNormal 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+/* Style spécial pour les coups critiques */
+.floating-text.crit {
+    font-size: 1.7rem;
+    color: #ef4444; /* Rouge vif */
+    text-shadow: 0 0 12px rgba(239, 68, 68, 0.8), 0 2px 4px #000;
+    animation: floatCrit 0.9s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+}
+
+@keyframes floatNormal {
+    0% {
+        opacity: 1;
+        transform: translateY(0) rotate(var(--rot, 0deg)) scale(0.8);
+    }
+    20% {
+        transform: translateY(-10px) rotate(var(--rot, 0deg)) scale(1.1);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(-65px) rotate(var(--rot, 0deg)) scale(1);
     }
 }
 
-// --- PRESTIGE (TROU NOIR) ---
-document.getElementById('prestige-btn').addEventListener('click', () => {
-    const potentialGain = Math.floor(gameState.energy / 100000);
-    if (potentialGain < 1) return;
-
-    if (confirm(`Voulez-vous absorber votre galaxie pour gagner ${potentialGain} Matière(s) Noire(s) ?`)) {
-        gameState.darkMatter += potentialGain;
-        gameState.energy = 0;
-        Object.keys(gameState.upgrades).forEach(k => gameState.upgrades[k] = 0);
-        playSound(150, 'sawtooth', 0.4);
-        showToast(`🌌 Prestige réussi ! +${potentialGain} Matière(s) Noire(s)`);
-        updateUI();
-        saveGame();
+@keyframes floatCrit {
+    0% {
+        opacity: 1;
+        transform: translateY(0) scale(0.5);
     }
-});
-
-// --- EFFETS VISUELS & NOTIFICATIONS ---
-function spawnFloatingText(x, y, text) {
-    const el = document.createElement('div');
-    el.className = 'floating-text';
-    el.textContent = text;
-    el.style.left = `${x - 20}px`;
-    el.style.top = `${y - 20}px`;
-    document.body.appendChild(el);
-    setTimeout(() => el.remove(), 900);
-}
-
-function showToast(message) {
-    const toast = document.getElementById('toast');
-    toast.textContent = message;
-    toast.classList.add('show');
-    setTimeout(() => toast.classList.remove('show'), 3000);
-}
-
-// --- MISE À JOUR DE L'INTERFACE ---
-function renderShop() {
-    const list = document.getElementById('upgrades-list');
-    list.innerHTML = '';
-    upgradesConfig.forEach(upg => {
-        const cost = getUpgradeCost(upg);
-        const canAfford = gameState.energy >= cost;
-        const card = document.createElement('div');
-        card.className = `upgrade-card ${canAfford ? '' : 'locked'}`;
-        card.onclick = () => buyUpgrade(upg.id);
-        card.innerHTML = `
-            <div class="upgrade-info">
-                <h4>${upg.name}</h4>
-                <p>${upg.desc}</p>
-            </div>
-            <div class="upgrade-meta">
-                <span class="upgrade-count">${gameState.upgrades[upg.id]}</span>
-                <span class="upgrade-cost">⚡ ${formatNumber(cost)}</span>
-            </div>
-        `;
-        list.appendChild(card);
-    });
-}
-
-function checkAchievements() {
-    const list = document.getElementById('achievements-list');
-    list.innerHTML = '';
-    achievementsConfig.forEach(ach => {
-        if (!gameState.unlockedAchievements.includes(ach.id) && ach.check(gameState)) {
-            gameState.unlockedAchievements.push(ach.id);
-            playSound(750, 'sine', 0.25);
-            showToast(`🏆 Succès débloqué : ${ach.name}`);
-        }
-        const unlocked = gameState.unlockedAchievements.includes(ach.id);
-        const card = document.createElement('div');
-        card.className = `ach-card ${unlocked ? 'unlocked' : ''}`;
-        card.innerHTML = `<strong>${unlocked ? '🏆' : '🔒'} ${ach.name}</strong><p>${ach.desc}</p>`;
-        list.appendChild(card);
-    });
-    document.getElementById('ach-count').textContent = gameState.unlockedAchievements.length;
-}
-
-function updateUI() {
-    document.getElementById('score').textContent = `${formatNumber(gameState.energy)} Énergie`;
-    document.getElementById('eps').textContent = `${formatNumber(getEnergyPerSecond())} Énergie / sec`;
-    document.getElementById('epc').textContent = `${formatNumber(getEnergyPerClick())} Énergie / clic`;
-
-    const prestigeEl = document.getElementById('prestige-bonus');
-    if (gameState.darkMatter > 0) {
-        prestigeEl.classList.remove('hidden');
-        prestigeEl.textContent = `Bonus Prestige : +${gameState.darkMatter * 10}% (${gameState.darkMatter} Matière Noire)`;
+    25% {
+        transform: translateY(-15px) rotate(var(--rot, 0deg)) scale(1.35); /* Effet "Pop" */
     }
-
-    const prestigeGain = Math.floor(gameState.energy / 100000);
-    document.getElementById('prestige-gain').textContent = prestigeGain;
-    const prestigeBtn = document.getElementById('prestige-btn');
-    prestigeBtn.disabled = prestigeGain < 1;
-    prestigeBtn.textContent = prestigeGain >= 1 
-        ? `Activer le Trou Noir (+${prestigeGain} Matière Noire)` 
-        : `Activer le Trou Noir (Req: 100 k Énergie)`;
-
-    renderShop();
-    checkAchievements();
-}
-
-// --- GESTION DES ONGLETS & CONTRÔLES ---
-document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab-btn, .tab-content').forEach(el => el.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById(btn.dataset.tab).classList.add('active');
-    });
-});
-
-document.getElementById('sound-toggle').addEventListener('click', (e) => {
-    gameState.soundEnabled = !gameState.soundEnabled;
-    e.target.textContent = gameState.soundEnabled ? '🔊' : '🔇';
-    saveGame();
-});
-
-document.getElementById('reset-btn').addEventListener('click', () => {
-    if (confirm('Attention : cela effacera toute votre sauvegarde définitivement. Continuer ?')) {
-        localStorage.removeItem('galaxieClickerSave');
-        location.reload();
-    }
-});
-
-// --- SAUVEGARDE & BOUCLE DE JEU ---
-function saveGame() {
-    localStorage.setItem('galaxieClickerSave', JSON.stringify(gameState));
-}
-
-function loadGame() {
-    const saved = localStorage.getItem('galaxieClickerSave');
-    if (saved) {
-        gameState = { ...gameState, ...JSON.parse(saved) };
-        document.getElementById('sound-toggle').textContent = gameState.soundEnabled ? '🔊' : '🔇';
+    100% {
+        opacity: 0;
+        transform: translateY(-85px) rotate(var(--rot, 0deg)) scale(1.1);
     }
 }
 
-// Boucle de production passive (10 fois par seconde pour une fluidité maximale)
-setInterval(() => {
-    const eps = getEnergyPerSecond();
-    if (eps > 0) {
-        const tickGain = eps / 10;
-        gameState.energy += tickGain;
-        gameState.totalEnergyEarned += tickGain;
-        updateUI();
-    }
-}, 100);
-
-// Sauvegarde automatique toutes les 10 secondes
-setInterval(saveGame, 10000);
-
-// Initialisation
-loadGame();
-updateUI();
-
-#btn-reset {
-  background: none;
-  border: 1px solid #ef4444;
-  color: #ef4444;
-  padding: 4px 8px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 0.75rem;
+@keyframes shake {
+    0%, 100% { transform: translate(0, 0); }
+    25% { transform: translate(-4px, 3px); }
+    50% { transform: translate(4px, -3px); }
+    75% { transform: translate(-3px, -2px); }
+}
+.shake-effect {
+    animation: shake 0.2s ease-in-out;
 }
 
-#btn-reset:hover {
-  background-color: #ef4444;
-  color: white;
-}
 
-/* Effet visuel "+1" qui s'envole */
-.texte-flottant {
-  position: fixed;
-  color: #fde047;
-  font-weight: bold;
-  font-size: 1.4rem;
-  pointer-events: none;
-  text-shadow: 0 0 8px rgba(253, 224, 71, 0.8);
-  animation: envoler 0.8s ease-out forwards;
-  z-index: 1000;
+.prestige-box {
+    padding: 14px;
+    background: rgba(108, 92, 231, 0.15);
+    border: 1px solid var(--accent);
+    border-radius: 12px;
+    text-align: center;
 }
+.prestige-box h3 { margin-bottom: 5px; color: var(--accent-hover); font-size: 1.05rem; }
+.prestige-box p { font-size: 0.85rem; margin-bottom: 7px; }
+#prestige-btn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 9px 15px;
+    border-radius: 8px;
+    font-weight: bold;
+    cursor: pointer;
+}
+#prestige-btn:disabled { background: #2d3436; color: #636e72; cursor: not-allowed; }
 
-@keyframes envoler {
-  0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -150%) scale(1.4); }
+/* Onglets */
+.tabs { display: flex; gap: 5px; margin-bottom: 14px; flex-wrap: wrap; }
+.tab-btn {
+    flex: 1;
+    padding: 8px 5px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 0.82rem;
+    min-width: 75px;
 }
+.tab-btn.active { background: var(--accent); border-color: var(--accent); }
 
-/* Météorite bonus aléatoire */
-.meteorite {
-  position: fixed;
-  font-size: 3rem;
-  cursor: pointer;
-  z-index: 999;
-  filter: drop-shadow(0 0 15px #f59e0b);
-  animation: flotter 2s infinite alternate ease-in-out;
-}
+.tab-content { display: none; max-height: 470px; overflow-y: auto; padding-right: 4px; }
+.tab-content.active { display: block; }
+.tab-desc { font-size: 0.84rem; color: #b2bec3; margin-bottom: 10px; }
+.section-subtitle { font-size: 0.95rem; color: var(--gold); margin-bottom: 8px; }
 
-@keyframes flotter {
-  from { transform: translateY(0px) rotate(0deg); }
-  to { transform: translateY(-15px) rotate(15deg); }
+.buy-multiplier {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    background: rgba(0, 0, 0, 0.25);
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 0.88rem;
 }
+.mult-btn {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--border);
+    color: white;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+}
+.mult-btn.active { background: var(--gold); color: #090a0f; border-color: var(--gold); }
+
+/* Cartes Boutique, Labo & Expéditions */
+.upgrade-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border);
+    padding: 11px 14px;
+    border-radius: 10px;
+    margin-bottom: 9px;
+    cursor: pointer;
+    transition: 0.15s;
+}
+.upgrade-card:hover:not(.locked) { background: rgba(108, 92, 231, 0.22); border-color: var(--accent); }
+.upgrade-card.locked { opacity: 0.45; cursor: not-allowed; }
+.upgrade-card.purchased { border-color: #00b894; background: rgba(0, 184, 148, 0.12); opacity: 1; cursor: default; }
+
+.upgrade-info h4 { font-size: 0.98rem; margin-bottom: 3px; }
+.upgrade-info p { font-size: 0.8rem; color: #b2bec3; }
+.upgrade-meta { text-align: right; min-width: 90px; }
+.upgrade-cost { display: block; color: var(--gold); font-weight: bold; font-size: 0.9rem; }
+.upgrade-count { font-size: 1.2rem; font-weight: bold; color: var(--accent-hover); }
+
+.exp-btn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-weight: bold;
+    cursor: pointer;
+    font-size: 0.85rem;
+}
+.exp-btn.ready { background: #00b894; animation: pulseBanner 0.8s infinite alternate; }
+.exp-btn:disabled { background: #2d3436; color: #b2bec3; cursor: not-allowed; }
+
+/* Grille Skins & Thèmes */
+.skins-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 10px; }
+.skin-card {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
+    cursor: pointer;
+    transition: 0.2s;
+}
+.skin-card:hover { border-color: var(--accent); }
+.skin-card.equipped { border-color: #00b894; background: rgba(0, 184, 148, 0.15); }
+.skin-icon { font-size: 2.2rem; display: block; margin-bottom: 5px; }
+.skin-name { font-size: 0.85rem; font-weight: bold; display: block; margin-bottom: 4px; }
+.skin-price { font-size: 0.8rem; color: #74b9ff; font-weight: bold; }
+
+.ach-card { padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); margin-bottom: 8px; opacity: 0.4; }
+.ach-card.unlocked { opacity: 1; border-color: var(--gold); background: rgba(253, 203, 110, 0.1); }
+
+.stat-row { display: flex; justify-content: space-between; padding: 11px; border-bottom: 1px solid var(--border); font-size: 0.92rem; }
+
+.golden-comet {
+    position: fixed;
+    font-size: 48px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    z-index: 150;
+    filter: drop-shadow(0 0 15px #fdcb6e);
+    animation: spinComet 2s linear infinite;
+}
+.pet-badge { color: #55efc4; font-size: 0.88rem; font-weight: bold; margin-top: 4px; }
+.market-box { background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border); border-radius: 12px; padding: 20px; text-align: center; }
+.market-price { font-size: 1.4rem; margin: 15px 0; color: var(--gold); }
+.market-actions { display: flex; gap: 10px; justify-content: center; margin-top: 15px; flex-wrap: wrap; }
+.rank-row { display: flex; justify-content: space-between; padding: 10px 14px; border-radius: 8px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); margin-bottom: 6px; }
+.rank-row.player { border-color: var(--gold); background: rgba(253, 203, 110, 0.15); font-weight: bold; }
+.danger-meteor { position: fixed; font-size: 46px; background: none; border: none; cursor: pointer; z-index: 160; filter: drop-shadow(0 0 15px #ff4757); animation: pulseBanner 0.4s infinite alternate; }
+.badge-god { background: linear-gradient(90deg, #f1c40f, #e67e22); color: #090a0f; font-weight: bold; }
+.divine-pill { border-color: #ffeaa7; color: #ffeaa7; }
+.weather-banner { background: rgba(108, 92, 231, 0.25); border-bottom: 1px solid var(--border); text-align: center; padding: 5px; font-size: 0.86rem; color: #a29bfe; }
+.autobuy-on { background: #00b894 !important; color: white !important; border-color: #00b894 !important; }
+.arcade-box { text-align: center; background: rgba(0, 0, 0, 0.3); padding: 14px; border-radius: 12px; border: 1px solid var(--border); }
+#arcade-canvas { background: #05060a; border: 1px solid var(--accent); border-radius: 10px; max-width: 100%; cursor: crosshair; display: block; margin: 10px auto; }
+.arcade-controls { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding: 0 10px; }
+.pet-train-box { display: flex; justify-content: space-between; align-items: center; background: rgba(85, 239, 196, 0.1); border: 1px solid #55efc4; padding: 10px 14px; border-radius: 10px; margin-bottom: 12px; }
+.music-active { background: #00b894 !important; border-color: #00b894 !important; }

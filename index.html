@@ -3,63 +3,287 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Galaxie Clicker</title>
+    <title>Galaxie Clicker v13.0 - Édition Oméga Finale</title>
     <link rel="stylesheet" href="style.css">
 </head>
-<body>
-    <div class="stars"></div>
+<body class="theme-default">
+    <canvas id="starfield"></canvas>
 
     <header>
-        <h1>🌌 Galaxie Clicker</h1>
+        <h1>🌌 Galaxie Clicker <span class="badge badge-god">v13.0</span></h1>
+        <div class="header-currencies">
+            <span class="currency-pill" title="Cristaux Stellaires">💎 <strong id="crystals-count">0</strong></span>
+            <span class="currency-pill" title="Fragments d'Étoile (Arcade)">🌟 <strong id="shards-count">0</strong></span>
+            <span class="currency-pill" title="Matière Noire">🕳️ <strong id="dm-count">0</strong></span>
+            <span class="currency-pill divine-pill" title="Essence Divine">✨ <strong id="divine-count">0</strong></span>
+            <span class="currency-pill" title="Rang">🏅 #<strong id="rank-pos">10</strong></span>
+        </div>
         <div class="controls">
-            <button id="sound-toggle" title="Activer/Désactiver le son">🔊</button>
-            <button id="reset-btn" title="Réinitialiser la partie">🗑️</button>
+            <button id="music-toggle" title="Musique Spatiale">🎵</button>
+            <button id="daily-btn" title="Coffre Quotidien">🎁</button>
+            <button id="code-btn" title="Code Secret">🎟️</button>
+            <button id="sound-toggle" title="Bruitages">🔊</button>
+            <button id="export-btn" title="Exporter">💾</button>
+            <button id="import-btn" title="Importer">📥</button>
+            <button id="reset-btn" title="Réinitialiser">🗑️</button>
         </div>
     </header>
 
+    <div id="weather-banner" class="weather-banner">
+        🌦️ Météo Spatiale : <strong id="weather-name">Ciel Calme (Normal)</strong>
+    </div>
+
+    <div id="frenzy-banner" class="frenzy-banner hidden">
+        ☄️ FRÉNÉSIE COSMIQUE : Production x<span id="frenzy-mult">7</span> ! (<span id="frenzy-timer">15</span>s)
+    </div>
+
     <main class="game-container">
-        <!-- Zone de clic principale -->
         <section class="click-zone">
+            <div class="planet-rank" id="planet-rank">Niveau 1 : Astéroïde Errant</div>
+            <div class="rank-progress-bg" title="Progression vers la prochaine planète">
+                <div id="rank-progress-fill" class="rank-progress-fill" style="width: 0%;"></div>
+            </div>
+
             <div class="stats">
                 <h2 id="score">0 Énergie</h2>
                 <p id="eps">0 Énergie / sec</p>
                 <p id="epc">1 Énergie / clic</p>
+                <p id="combo-display" class="combo-badge">🔥 Combo : x1.0</p>
+                <p id="pet-bonus" class="pet-badge">🐾 Familier : Aucun</p>
                 <p id="prestige-bonus" class="hidden">Bonus Prestige : +0%</p>
             </div>
 
             <div class="planet-wrapper">
-                <button id="planet-btn" aria-label="Cliquer sur la planète">🪐</button>
+                <div id="boss-ui" class="boss-ui hidden">
+                    <div class="boss-header">
+                        <span id="boss-name">👾 Boss</span>
+                        <span id="boss-timer">⏱️ 30s</span>
+                    </div>
+                    <div class="hp-bar-bg"><div id="boss-hp-fill" class="hp-bar-fill"></div></div>
+                    <p id="boss-hp-text">1000 / 1000 PV</p>
+                </div>
+                <button id="planet-btn" title="Cliquez ou appuyez sur Espace">🪨</button>
             </div>
 
-            <!-- Section Prestige -->
+            <div class="skills-bar">
+                <button id="skill-overcharge" class="skill-btn" title="Touche 1">⚡ Clics x5</button>
+                <button id="skill-warp" class="skill-btn" title="Touche 2">⏩ Distorsion</button>
+                <button id="summon-boss-btn" class="skill-btn boss-btn" title="Touche 3">⚔️ Boss (💎)</button>
+            </div>
+
             <div class="prestige-box">
                 <h3>🕳️ Trou Noir (Prestige)</h3>
-                <p>Réinitialise votre progression contre des <strong>Matières Noires</strong> (+10% de production permanente chacune).</p>
-                <p>Gain actuel : <span id="prestige-gain">0</span> Matière(s) Noire(s)</p>
-                <button id="prestige-btn" disabled>Activer le Trou Noir (Req: 100 000 Énergie)</button>
+                <p>Absorbe votre galaxie contre des <strong>Matières Noires</strong> (+15% production chacun).</p>
+                <p>Gain au reset : <span id="prestige-gain">0</span> Matière(s) Noire(s)</p>
+                <button id="prestige-btn" disabled>Activer le Trou Noir (Req: 100 k)</button>
             </div>
         </section>
 
-        <!-- Boutique et Succès -->
         <section class="side-panel">
             <div class="tabs">
                 <button class="tab-btn active" data-tab="shop">🛒 Boutique</button>
-                <button class="tab-btn" data-tab="achievements">🏆 Succès (<span id="ach-count">0</span>/6)</button>
+                <button class="tab-btn" data-tab="arcade">🚀 Arcade</button>
+                <button class="tab-btn" data-tab="talents">🌌 Talents</button>
+                <button class="tab-btn" data-tab="wonders">🏛️ Merveilles</button>
+                <button class="tab-btn" data-tab="ascension">🧬 Divin</button>
+                <button class="tab-btn" data-tab="empire">🪐 Empire</button>
+                <button class="tab-btn" data-tab="alchemy">⚗️ Forge</button>
+                <button class="tab-btn" data-tab="lab">🔬 Labo</button>
+                <button class="tab-btn" data-tab="pets">🐾 Pets</button>
+                <button class="tab-btn" data-tab="market">📈 Bourse</button>
+                <button class="tab-btn" data-tab="dice">🎲 Dés</button>
+                <button class="tab-btn" data-tab="quests">📋 Quêtes</button>
+                <button class="tab-btn" data-tab="expeditions">🛸 Missions</button>
+                <button class="tab-btn" data-tab="wheel">🎰 Roue</button>
+                <button class="tab-btn" data-tab="skins">🎨 Skins</button>
+                <button class="tab-btn" data-tab="leaderboard">🏅 Top</button>
+                <button class="tab-btn" data-tab="achievements">🏆 (<span id="ach-count">0</span>/15)</button>
+                <button class="tab-btn" data-tab="stats">📊 Stats</button>
+                <button class="tab-btn" data-tab="singularity">⚛️ Réacteur</button>
+                <button class="tab-btn" data-tab="omega">👑 Panthéon</button>
             </div>
 
             <div id="shop" class="tab-content active">
+                <div class="buy-multiplier">
+                    <span>Quantité :</span>
+                    <button class="mult-btn active" data-mult="1">x1</button>
+                    <button class="mult-btn" data-mult="10">x10</button>
+                    <button class="mult-btn" data-mult="max">MAX</button>
+                    <button id="autobuy-toggle" class="mult-btn" style="margin-left:auto;">🤖 Auto: OFF</button>
+                </div>
                 <div id="upgrades-list"></div>
+            </div>
+
+            <div id="arcade" class="tab-content">
+                <div class="arcade-box">
+                    <h3>🚀 Défense Spatiale (Gagnez des 🌟)</h3>
+                    <p class="tab-desc">Déplacez la souris sur le radar pour viser et détruire les astéroïdes !</p>
+                    <canvas id="arcade-canvas" width="420" height="230"></canvas>
+                    <div class="arcade-controls">
+                        <button id="start-arcade-btn" class="boss-btn">▶️ Lancer la Patrouille</button>
+                        <span>Score Arcade : <strong id="arcade-score">0</strong></span>
+                    </div>
+                </div>
+            </div>
+
+            <div id="talents" class="tab-content">
+                <p class="tab-desc">Dépensez vos <strong>Fragments d'Étoile 🌟</strong> gagnés en Arcade pour activer des Constellations !</p>
+                <div id="talents-list"></div>
+            </div>
+
+            <div id="wonders" class="tab-content">
+                <p class="tab-desc">Construisez les 3 Merveilles de l'Univers (3 étapes par merveille) !</p>
+                <div id="wonders-list"></div>
+            </div>
+
+            <div id="ascension" class="tab-content">
+                <div class="wheel-box" style="border-color:#ffeaa7;">
+                    <h3>🧬 Ascendance Divine (Méga-Prestige)</h3>
+                    <p class="tab-desc" style="margin-top:8px;">Sacrifiez vos <strong>Matières Noires</strong> contre des <strong>Essences Divines ✨</strong> (x5 production chacune).</p>
+                    <p style="margin:12px 0;">Essences Divines : <strong id="divine-current" style="color:#ffeaa7;">0</strong> (Bonus : <strong id="divine-mult">x1</strong>)</p>
+                    <p style="margin-bottom:12px;">Gain à l'Ascendance : <strong id="divine-gain">0</strong> ✨ (Req: 10 Matières Noires)</p>
+                    <button id="ascend-btn" class="boss-btn" disabled>✨ Réaliser l'Ascendance</button>
+                </div>
+            </div>
+
+            <div id="empire" class="tab-content">
+                <p class="tab-desc">Colonisez des planètes pour générer des Cristaux 💎 passivement !</p>
+                <div id="colonies-list"></div>
+            </div>
+
+            <div id="alchemy" class="tab-content">
+                <p class="tab-desc">Forgez des Reliques Légendaires aux pouvoirs permanents !</p>
+                <div id="relics-list"></div>
+            </div>
+
+            <div id="lab" class="tab-content">
+                <p class="tab-desc">Technologies permanentes (conservées lors d'un Prestige).</p>
+                <div id="research-list"></div>
+            </div>
+
+            <div id="pets" class="tab-content">
+                <div class="pet-train-box">
+                    <span>Niveau du familier équipé : <strong id="pet-level-display">Niv. 1</strong></span>
+                    <button id="train-pet-btn" class="exp-btn">🍖 Entraîner (5 💎)</button>
+                </div>
+                <div id="pets-list" class="skins-grid"></div>
+            </div>
+
+            <div id="market" class="tab-content">
+                <div class="market-box">
+                    <h3>📈 Bourse de l'AstroCoin (AC)</h3>
+                    <p class="tab-desc">Le cours varie toutes les 5 secondes. Achetez bas, vendez haut !</p>
+                    <div class="market-price">Cours actuel : <strong id="coin-price">100</strong> ⚡ <span id="coin-trend">➡️</span></div>
+                    <p>Vos AstroCoins : <strong id="coin-owned">0</strong> AC</p>
+                    <div class="market-actions">
+                        <button id="buy-coin-1" class="exp-btn">Acheter 1 AC</button>                        <button id="buy-coin-max" class="exp-btn">Acheter MAX</button>
+                        <button id="sell-coin-all" class="boss-btn">Tout Vendre</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="dice" class="tab-content">
+                <div class="wheel-box">
+                    <h3>🎲 Dés Cosmiques (Casino Spatial)</h3>
+                    <p class="tab-desc">Misez 10 💎 : faites 8+ pour doubler (20 💎), ou Double 6 pour 50 💎 !</p>
+                    <div id="dice-display" class="wheel-display">🎲</div>
+                    <button id="roll-dice-btn" class="exp-btn">Lancer les Dés (10 💎)</button>
+                </div>
+            </div>
+
+            <div id="quests" class="tab-content">
+                <p class="tab-desc">Complétez des objectifs pour gagner des Cristaux 💎 !</p>
+                <div id="quests-list"></div>
+            </div>
+
+            <div id="expeditions" class="tab-content">
+                <p class="tab-desc">Envoyez vos flottes explorer la galaxie !</p>
+                <div id="expeditions-list"></div>
+            </div>
+
+            <div id="wheel" class="tab-content">
+                <div class="wheel-box">
+                    <h3>🎰 Roue de la Fortune Cosmique</h3>
+                    <p>Tentez votre chance pour gagner des jackpots instantanés !</p>
+                    <div id="wheel-display" class="wheel-display">🎁</div>
+                    <button id="spin-wheel-btn" class="boss-btn">Tourner la Roue (5 💎)</button>
+                </div>
+            </div>
+
+            <div id="skins" class="tab-content">
+                <h4 class="section-subtitle">🪐 Apparences de Planète (💎)</h4>
+                <div id="planet-skins-list" class="skins-grid"></div>
+                <h4 class="section-subtitle" style="margin-top:15px;">🌌 Thèmes de Galaxie (💎)</h4>
+                <div id="themes-list" class="skins-grid"></div>
+            </div>
+
+            <div id="leaderboard" class="tab-content">
+                <p class="tab-desc">Classement des plus grands empires de la galaxie :</p>
+                <div id="leaderboard-list"></div>
             </div>
 
             <div id="achievements" class="tab-content">
                 <div id="achievements-list"></div>
             </div>
+
+            <div id="stats" class="tab-content">
+                <div class="stat-row"><span>Énergie totale :</span><strong id="stat-total-energy">0</strong></div>
+                <div class="stat-row"><span>Clics totaux :</span><strong id="stat-total-clicks">0</strong></div>
+                <div class="stat-row"><span>Boss vaincus :</span><strong id="stat-bosses">0</strong></div>
+                <div class="stat-row"><span>Missions réussies :</span><strong id="stat-expeditions">0</strong></div>
+                <div class="stat-row"><span>Quêtes validées :</span><strong id="stat-quests">0</strong></div>
+                <div class="stat-row"><span>Comètes attrapées :</span><strong id="stat-comets">0</strong></div>
+                <div class="stat-row"><span>Coup Critique :</span><strong id="stat-crit">5% (x5)</strong></div>
+            </div>
+
+            <div id="singularity" class="tab-content">
+                <div class="wheel-box" style="border-color:#00cec9;">
+                    <h3>⚛️ Réacteur à Singularité (Bonus x3)</h3>
+                    <p class="tab-desc">Maintenez la chaleur sous 100% en refroidissant le cœur pour garder le bonus <strong>x3</strong> actif !</p>
+                    <div style="margin:12px 0;">Grade : <strong id="officer-rank" style="color:#55efc4;">Cadet Spatial (Niv. 1)</strong></div>
+                    <div class="hp-bar-bg" style="height:18px; margin:10px 0;"><div id="reactor-heat-fill" class="hp-bar-fill" style="width:0%; background:#00cec9;"></div></div>
+                    <p id="reactor-status" style="margin-bottom:12px;">Chaleur : 0% • Bonus x3 ACTIF</p>
+                    <button id="cool-reactor-btn" class="exp-btn">❄️ Refroidir le Cœur</button>
+                    <hr style="border-color:rgba(255,255,255,0.1); margin:15px 0;">
+                    <h4>🏴‍☠️ Marché Noir (Fragments 🌟)</h4>
+                    <button id="blackmarket-btn" class="boss-btn" style="margin-top:8px;">⚡ Surtension x20 pendant 20s (15 🌟)</button>
+                </div>
+            </div>
+
+            <div id="omega" class="tab-content">
+                <div class="wheel-box" style="border-color:#fd79a8;">
+                    <h3>👑 Panthéon & Univers Miroir</h3>
+                    <p class="tab-desc">Basculez dans l'Univers Miroir pour récolter de l'<strong>Antimatière ⚛️</strong> (Bonus : <strong id="am-mult">x1</strong>) !</p>
+                    <div style="margin:10px 0;">
+                        <span>Univers actuel : <strong id="dim-name" style="color:#fd79a8;">Normal</strong></span> • 
+                        <span>Antimatière : <strong id="am-count">0</strong> ⚛️</span>
+                    </div>
+                    <button id="switch-dim-btn" class="boss-btn">🌀 Changer de Dimension</button>
+                    <hr style="border-color:rgba(255,255,255,0.1); margin:14px 0;">
+                    <h4>🔮 Oracle des Prophéties</h4>
+                    <p id="oracle-card-text" style="margin:8px 0; color:#ffeaa7;">Tirez une carte cosmique pour recevoir un miracle !</p>
+                    <button id="oracle-btn" class="exp-btn">🃏 Tirer une Carte</button>
+                    <hr style="border-color:rgba(255,255,255,0.1); margin:14px 0;">
+                    <h4>🛡️ Guilde Spatiale (<span id="guild-members">1</span>/20 membres)</h4>
+                    <button id="recruit-guild-btn" class="exp-btn" style="margin-top:6px;">➕ Recruter un Pilote (25 💎)</button>
+                </div>
+            </div>
         </section>
     </main>
 
-    <!-- Notification de succès -->
+    <button id="golden-comet" class="golden-comet hidden">☄️</button>
+    <button id="danger-meteor" class="danger-meteor hidden" title="Cliquez vite !">💣🔥</button>
+    <button id="mystery-pod" class="mystery-pod hidden" title="Capsule Mystère !">🛸✨</button>
     <div id="toast" class="toast"></div>
 
+    <script src="data.js"></script>
     <script src="script.js"></script>
+    <script src="features.js"></script>
+    <script src="empire.js"></script>
+    <script src="godmode.js"></script>
+    <script src="multiverse.js"></script>
+    <script src="singularity.js"></script>
+    <script src="scientific.js"></script>
+    <script src="omega.js"></script>
 </body>
 </html>
